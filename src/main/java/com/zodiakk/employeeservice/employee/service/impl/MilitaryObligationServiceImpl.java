@@ -34,7 +34,7 @@ public class MilitaryObligationServiceImpl implements MilitaryObligationService 
     private final MilitaryObligationMapper militaryObligationMapper;
 
     @Override
-    @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
+    @PreAuthorize("@employeeAccess.canEditMilitary(#employeeId)")
     @Transactional
     @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public MilitaryObligationResponseDto create(UUID employeeId, MilitaryObligationCreateRequestDto request) {
@@ -65,7 +65,7 @@ public class MilitaryObligationServiceImpl implements MilitaryObligationService 
     }
 
     @Override
-    @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
+    @PreAuthorize("@employeeAccess.canEditMilitary(#employeeId)")
     @Transactional
     @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public MilitaryObligationResponseDto update(UUID employeeId, MilitaryObligationUpdateRequestDto request) {
@@ -79,7 +79,7 @@ public class MilitaryObligationServiceImpl implements MilitaryObligationService 
     }
 
     @Override
-    @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
+    @PreAuthorize("@employeeAccess.canEditMilitary(#employeeId)")
     @Transactional
     @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public MilitaryObligationResponseDto upsert(UUID employeeId, MilitaryObligationCreateRequestDto request) {
@@ -106,7 +106,7 @@ public class MilitaryObligationServiceImpl implements MilitaryObligationService 
     }
 
     @Override
-    @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
+    @PreAuthorize("@employeeAccess.canEditMilitary(#employeeId)")
     @Transactional
     @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public void delete(UUID employeeId) {

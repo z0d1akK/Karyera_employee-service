@@ -45,11 +45,11 @@ import com.zodiakk.employeeservice.employee.repository.specification.employee.Em
 import com.zodiakk.employeeservice.employee.service.EmployeeService;
 import com.zodiakk.employeeservice.integration.employee.service.EmployeeEventService;
 import com.zodiakk.employeeservice.security.access.EmployeeAccessService;
-import com.zodiakk.employeeservice.security.util.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -193,12 +193,6 @@ public class EmployeeServiceImpl implements EmployeeService {
 
         Specification<Employee> specification = EmployeeSpecification.filter(filter);
 
-        if (employeeAccessService.isManagerOnly()) {
-            specification = specification.and(
-                    EmployeeSpecification.subordinatesOf(SecurityUtils.getCurrentUserId())
-            );
-        }
-
         return employeeRepository.findAll(specification, pageable)
                 .map(employeeMapper::toSummaryResponseDto);
     }
@@ -206,11 +200,14 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#id)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
+    @Caching(evict = {
+            @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #id"),
+            @CacheEvict(cacheNames = EMPLOYEES, key = "'user:' + #result.userId", condition = "#result != null && #result.userId != null")
+    })
     public EmployeeResponseDto update(UUID id, EmployeeUpdateRequestDto request) {
         Employee employee = findById(id);
 
-        validateSelfUpdateFields(request);
+        validateSelfUpdateFields(id, request);
 
         LocalDate birthDate = request.getBirthDate() != null ? request.getBirthDate() : employee.getBirthDate();
         LocalDate hireDate = request.getHireDate() != null ? request.getHireDate() : employee.getHireDate();
@@ -264,6 +261,7 @@ public class EmployeeServiceImpl implements EmployeeService {
                     gradeId
             );
         }
+        employeeEventService.recordProfileUpdated(saved.getId());
 
         return toFullResponse(saved);
     }
@@ -345,18 +343,25 @@ public class EmployeeServiceImpl implements EmployeeService {
         employeeResponsibilityRepository.saveAll(active);
     }
 
-    private void validateSelfUpdateFields(EmployeeUpdateRequestDto request) {
+    private void validateSelfUpdateFields(UUID employeeId, EmployeeUpdateRequestDto request) {
         if (employeeAccessService.isPrivileged()) {
             return;
         }
 
-        if (request.getHireDate() != null
+        boolean managerOfEmployee = employeeAccessService.isManagerOf(employeeId);
+        boolean orgFieldChanged = request.getHireDate() != null
                 || request.getPositionId() != null
                 || request.getSpecializationId() != null
                 || request.getGradeId() != null
-                || request.getDepartmentId() != null
                 || request.getMaxSubordinates() != null
-                || request.getEmploymentStatus() != null) {
+                || request.getEmploymentStatus() != null;
+        boolean departmentChanged = request.getDepartmentId() != null;
+
+        if (orgFieldChanged || (departmentChanged && !managerOfEmployee)) {
+            throw new AccessDeniedException(ErrorMessages.ACCESS_DENIED);
+        }
+
+        if (departmentChanged && !employeeAccessService.canUpdateDepartment(request.getDepartmentId())) {
             throw new AccessDeniedException(ErrorMessages.ACCESS_DENIED);
         }
     }

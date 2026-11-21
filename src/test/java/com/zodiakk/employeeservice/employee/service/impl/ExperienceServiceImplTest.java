@@ -13,6 +13,7 @@ import com.zodiakk.employeeservice.employee.exception.experience.ExperienceNotFo
 import com.zodiakk.employeeservice.employee.mapper.ExperienceMapper;
 import com.zodiakk.employeeservice.employee.repository.EmployeeRepository;
 import com.zodiakk.employeeservice.employee.repository.ExperienceRepository;
+import com.zodiakk.employeeservice.integration.employee.service.EmployeeEventService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -57,6 +58,9 @@ class ExperienceServiceImplTest {
 
     @Mock
     private ExperienceMapper experienceMapper;
+
+    @Mock
+    private EmployeeEventService employeeEventService;
 
     @InjectMocks
     private ExperienceServiceImpl experienceService;

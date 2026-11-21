@@ -83,7 +83,10 @@ class SecurityIntegrationTest extends AbstractIntegrationTest {
                         .header(INTERNAL_KEY_HEADER, "wrong-key"))
                 .andExpect(status().isUnauthorized());
 
-        mockMvc.perform(asHr(get("/internal/v1/employees/{id}/account-info", employee.getId())))
+        mockMvc.perform(get("/internal/v1/employees/{id}/account-info", employee.getId())
+                        .header(USER_ID_HEADER, UUID.randomUUID().toString())
+                        .header(USER_ROLE_HEADER, "HR")
+                        .header(USER_EMAIL_HEADER, "hr@company.com"))
                 .andExpect(status().isUnauthorized());
     }
 

@@ -46,6 +46,17 @@ public class EmployeeEventService {
         );
     }
 
+    public void recordProfileUpdated(UUID employeeId) {
+        outboxEventService.saveEvent(
+                employeeEventsTopic,
+                employeeId,
+                KafkaEventConstants.AGGREGATE_TYPE_EMPLOYEE,
+                KafkaEventConstants.EMPLOYEE_PROFILE_UPDATED,
+                KafkaEventConstants.EVENT_VERSION_V1,
+                java.util.Map.of("employeeId", employeeId)
+        );
+    }
+
     public void recordPositionChanged(
             UUID employeeId,
             UUID previousPositionId,

@@ -23,6 +23,7 @@ import com.zodiakk.employeeservice.employee.repository.EmployeeRepository;
 import com.zodiakk.employeeservice.employee.repository.EmployeeResponsibilityRepository;
 import com.zodiakk.employeeservice.employee.repository.ResponsibilityTypeRepository;
 import com.zodiakk.employeeservice.employee.service.EmployeeResponsibilityService;
+import com.zodiakk.employeeservice.integration.employee.service.EmployeeEventService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -47,6 +48,8 @@ public class EmployeeResponsibilityServiceImpl implements EmployeeResponsibility
     private final ResponsibilityTypeRepository responsibilityTypeRepository;
 
     private final EmployeeResponsibilityMapper employeeResponsibilityMapper;
+
+    private final EmployeeEventService employeeEventService;
 
     @Override
     @PreAuthorize("@employeeAccess.canManageEmployeeProfiles()")
@@ -80,8 +83,10 @@ public class EmployeeResponsibilityServiceImpl implements EmployeeResponsibility
         responsibility.setResponsibleEmployee(responsibleEmployee);
         responsibility.setResponsibilityType(responsibilityType);
 
-        return employeeResponsibilityMapper.toResponseDto(
+        EmployeeResponsibilityResponseDto saved = employeeResponsibilityMapper.toResponseDto(
                 employeeResponsibilityRepository.save(responsibility));
+        employeeEventService.recordProfileUpdated(employeeId);
+        return saved;
     }
 
     @Override
@@ -123,9 +128,11 @@ public class EmployeeResponsibilityServiceImpl implements EmployeeResponsibility
 
         responsibility.setEndDate(effectiveEndDate);
 
-        return employeeResponsibilityMapper.toResponseDto(
+        EmployeeResponsibilityResponseDto saved = employeeResponsibilityMapper.toResponseDto(
                 employeeResponsibilityRepository.save(responsibility)
         );
+        employeeEventService.recordProfileUpdated(responsibility.getEmployee().getId());
+        return saved;
     }
 
     @Override
@@ -188,9 +195,11 @@ public class EmployeeResponsibilityServiceImpl implements EmployeeResponsibility
         responsibility.setResponsibleEmployee(responsibleEmployee);
         responsibility.setResponsibilityType(responsibilityType);
 
-        return employeeResponsibilityMapper.toResponseDto(
+        EmployeeResponsibilityResponseDto saved = employeeResponsibilityMapper.toResponseDto(
                 employeeResponsibilityRepository.save(responsibility)
         );
+        employeeEventService.recordProfileUpdated(employeeId);
+        return saved;
     }
 
     @Override
@@ -199,8 +208,9 @@ public class EmployeeResponsibilityServiceImpl implements EmployeeResponsibility
     @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public void delete(UUID responsibilityId) {
         EmployeeResponsibility responsibility = findResponsibility(responsibilityId);
-
+        UUID employeeId = responsibility.getEmployee().getId();
         employeeResponsibilityRepository.delete(responsibility);
+        employeeEventService.recordProfileUpdated(employeeId);
     }
 
     private void validateAssignmentRules(

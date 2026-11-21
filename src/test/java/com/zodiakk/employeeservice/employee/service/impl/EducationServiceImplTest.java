@@ -14,6 +14,7 @@ import com.zodiakk.employeeservice.employee.exception.employee.EmployeeNotFoundE
 import com.zodiakk.employeeservice.employee.mapper.EducationMapper;
 import com.zodiakk.employeeservice.employee.repository.EducationRepository;
 import com.zodiakk.employeeservice.employee.repository.EmployeeRepository;
+import com.zodiakk.employeeservice.integration.employee.service.EmployeeEventService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -58,6 +59,9 @@ class EducationServiceImplTest {
 
     @Mock
     private EducationMapper educationMapper;
+
+    @Mock
+    private EmployeeEventService employeeEventService;
 
     @InjectMocks
     private EducationServiceImpl educationService;

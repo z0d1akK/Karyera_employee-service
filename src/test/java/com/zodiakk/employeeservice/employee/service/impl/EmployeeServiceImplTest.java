@@ -517,7 +517,6 @@ class EmployeeServiceImplTest {
             Employee employee = employee(EmploymentStatus.ACTIVE);
             EmployeeSummaryResponseDto summary = EmployeeSummaryResponseDto.builder().id(EMPLOYEE_ID).build();
 
-            when(employeeAccessService.isManagerOnly()).thenReturn(false);
             when(employeeRepository.findAll(
                     org.mockito.ArgumentMatchers.<Specification<Employee>>any(),
                     any(Pageable.class)
@@ -536,7 +535,6 @@ class EmployeeServiceImplTest {
         @Test
         @DisplayName("returns an empty page for a null filter")
         void shouldHandleNullFilter() {
-            when(employeeAccessService.isManagerOnly()).thenReturn(false);
             when(employeeRepository.findAll(
                     org.mockito.ArgumentMatchers.<Specification<Employee>>any(),
                     any(Pageable.class)
@@ -551,13 +549,12 @@ class EmployeeServiceImplTest {
         }
 
         @Test
-        @DisplayName("restricts the result to the subordinates of a manager")
-        void shouldRestrictToSubordinatesForManager() {
+        @DisplayName("does not restrict the result to the subordinates of a manager")
+        void shouldListAllEmployeesForManager() {
             authenticate("ROLE_MANAGER");
             Employee employee = employee(EmploymentStatus.ACTIVE);
             EmployeeSummaryResponseDto summary = EmployeeSummaryResponseDto.builder().id(EMPLOYEE_ID).build();
 
-            when(employeeAccessService.isManagerOnly()).thenReturn(true);
             when(employeeRepository.findAll(
                     org.mockito.ArgumentMatchers.<Specification<Employee>>any(),
                     any(Pageable.class)
@@ -570,6 +567,7 @@ class EmployeeServiceImplTest {
             );
 
             assertThat(result.getContent()).containsExactly(summary);
+            verify(employeeAccessService, never()).isManagerOnly();
         }
     }
 
@@ -595,6 +593,44 @@ class EmployeeServiceImplTest {
             when(employeeRepository.findById(EMPLOYEE_ID))
                     .thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
             when(employeeAccessService.isPrivileged()).thenReturn(false);
+
+            assertThatThrownBy(() -> employeeService.update(EMPLOYEE_ID, request))
+                    .isInstanceOf(AccessDeniedException.class);
+
+            verify(employeeRepository, never()).save(any(Employee.class));
+        }
+
+        @Test
+        @DisplayName("allows a manager to change a subordinate department")
+        void shouldAllowManagerToChangeSubordinateDepartment() {
+            Employee employee = employee(EmploymentStatus.ACTIVE);
+            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().departmentId(OTHER_ID).build();
+
+            when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(employee));
+            when(employeeAccessService.isPrivileged()).thenReturn(false);
+            when(employeeAccessService.isManagerOf(EMPLOYEE_ID)).thenReturn(true);
+            when(employeeAccessService.canUpdateDepartment(OTHER_ID)).thenReturn(true);
+            when(departmentRepository.findById(OTHER_ID)).thenReturn(Optional.of(department(OTHER_ID, true)));
+            when(employeeRepository.save(any(Employee.class))).thenAnswer(i -> i.getArgument(0));
+            stubFullResponse();
+
+            employeeService.update(EMPLOYEE_ID, request);
+
+            ArgumentCaptor<Employee> captor = ArgumentCaptor.forClass(Employee.class);
+            verify(employeeRepository).save(captor.capture());
+            assertThat(captor.getValue().getDepartment().getId()).isEqualTo(OTHER_ID);
+        }
+
+        @Test
+        @DisplayName("rejects a manager moving a subordinate into another department")
+        void shouldRejectManagerDepartmentOutsideOwn() {
+            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().departmentId(OTHER_ID).build();
+
+            when(employeeRepository.findById(EMPLOYEE_ID))
+                    .thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
+            when(employeeAccessService.isPrivileged()).thenReturn(false);
+            when(employeeAccessService.isManagerOf(EMPLOYEE_ID)).thenReturn(true);
+            when(employeeAccessService.canUpdateDepartment(OTHER_ID)).thenReturn(false);
 
             assertThatThrownBy(() -> employeeService.update(EMPLOYEE_ID, request))
                     .isInstanceOf(AccessDeniedException.class);
@@ -669,6 +705,7 @@ class EmployeeServiceImplTest {
                     OTHER_ID,
                     OTHER_ID
             );
+            verify(employeeEventService).recordProfileUpdated(EMPLOYEE_ID);
         }
 
         @Test

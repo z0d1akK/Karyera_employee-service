@@ -1,6 +1,7 @@
 package com.zodiakk.employeeservice.security.access;
 
 import com.zodiakk.employeeservice.common.constants.SecurityConstants;
+import com.zodiakk.employeeservice.employee.entity.Department;
 import com.zodiakk.employeeservice.employee.entity.Employee;
 import com.zodiakk.employeeservice.employee.entity.enums.EmploymentStatus;
 import com.zodiakk.employeeservice.employee.repository.EmployeeRepository;
@@ -347,11 +348,19 @@ class EmployeeAccessServiceTest {
         }
 
         @Test
-        @DisplayName("is false for the manager of the employee")
-        void shouldBeFalseForManager() {
+        @DisplayName("is true for the manager of the employee")
+        void shouldBeTrueForManagerOfEmployee() {
             authenticate(MANAGER_ROLE);
-            when(employeeRepository.findById(EMPLOYEE_ID))
-                    .thenReturn(Optional.of(employee(EMPLOYEE_ID, OTHER_USER_ID)));
+            stubManagerOf(true);
+
+            assertThat(employeeAccessService.canEditEmployee(EMPLOYEE_ID)).isTrue();
+        }
+
+        @Test
+        @DisplayName("is false for a manager who is not the supervisor")
+        void shouldBeFalseForUnrelatedManager() {
+            authenticate(MANAGER_ROLE);
+            stubManagerOf(false);
 
             assertThat(employeeAccessService.canEditEmployee(EMPLOYEE_ID)).isFalse();
         }
@@ -401,6 +410,47 @@ class EmployeeAccessServiceTest {
             authenticate(EMPLOYEE_ROLE);
 
             assertThat(employeeAccessService.canManageEmployeeProfiles()).isFalse();
+        }
+    }
+
+    @Nested
+    @DisplayName("canUpdateDepartment")
+    class CanUpdateDepartment {
+
+        private static final UUID DEPARTMENT_ID = UUID.fromString("55555555-5555-5555-5555-555555555555");
+
+        @Test
+        @DisplayName("is true for ADMIN")
+        void shouldBeTrueForAdmin() {
+            authenticate(ADMIN_ROLE);
+
+            assertThat(employeeAccessService.canUpdateDepartment(DEPARTMENT_ID)).isTrue();
+        }
+
+        @Test
+        @DisplayName("is true for a manager of the same department")
+        void shouldBeTrueForManagerOwnDepartment() {
+            authenticate(MANAGER_ROLE);
+            Employee manager = employee(MANAGER_EMPLOYEE_ID, CURRENT_USER_ID);
+            manager.setDepartment(Department.builder().id(DEPARTMENT_ID).name("Engineering").active(true).build());
+            when(employeeRepository.findByUserId(CURRENT_USER_ID)).thenReturn(Optional.of(manager));
+
+            assertThat(employeeAccessService.canUpdateDepartment(DEPARTMENT_ID)).isTrue();
+        }
+
+        @Test
+        @DisplayName("is false for a manager of another department")
+        void shouldBeFalseForForeignDepartment() {
+            authenticate(MANAGER_ROLE);
+            Employee manager = employee(MANAGER_EMPLOYEE_ID, CURRENT_USER_ID);
+            manager.setDepartment(Department.builder()
+                    .id(UUID.fromString("66666666-6666-6666-6666-666666666666"))
+                    .name("Sales")
+                    .active(true)
+                    .build());
+            when(employeeRepository.findByUserId(CURRENT_USER_ID)).thenReturn(Optional.of(manager));
+
+            assertThat(employeeAccessService.canUpdateDepartment(DEPARTMENT_ID)).isFalse();
         }
     }
 

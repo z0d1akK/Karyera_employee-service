@@ -21,6 +21,7 @@ import com.zodiakk.employeeservice.employee.mapper.EmployeeResponsibilityMapper;
 import com.zodiakk.employeeservice.employee.repository.EmployeeRepository;
 import com.zodiakk.employeeservice.employee.repository.EmployeeResponsibilityRepository;
 import com.zodiakk.employeeservice.employee.repository.ResponsibilityTypeRepository;
+import com.zodiakk.employeeservice.integration.employee.service.EmployeeEventService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -74,6 +75,9 @@ class EmployeeResponsibilityServiceImplTest {
 
     @Mock
     private EmployeeResponsibilityMapper employeeResponsibilityMapper;
+
+    @Mock
+    private EmployeeEventService employeeEventService;
 
     @InjectMocks
     private EmployeeResponsibilityServiceImpl responsibilityService;

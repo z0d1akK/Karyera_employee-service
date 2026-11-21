@@ -13,6 +13,7 @@ import com.zodiakk.employeeservice.employee.mapper.ExperienceMapper;
 import com.zodiakk.employeeservice.employee.repository.EmployeeRepository;
 import com.zodiakk.employeeservice.employee.repository.ExperienceRepository;
 import com.zodiakk.employeeservice.employee.service.ExperienceService;
+import com.zodiakk.employeeservice.integration.employee.service.EmployeeEventService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -36,10 +37,12 @@ public class ExperienceServiceImpl implements ExperienceService {
 
     private final ExperienceMapper experienceMapper;
 
+    private final EmployeeEventService employeeEventService;
+
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
+    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
     public ExperienceResponseDto add(UUID employeeId, ExperienceCreateRequestDto request) {
         Employee employee = findEmployee(employeeId);
         validateDateRange(request.getStartDate(), request.getEndDate());
@@ -47,7 +50,9 @@ public class ExperienceServiceImpl implements ExperienceService {
         Experience experience = experienceMapper.toEntity(request);
         experience.setEmployee(employee);
 
-        return experienceMapper.toResponseDto(experienceRepository.save(experience));
+        ExperienceResponseDto saved = experienceMapper.toResponseDto(experienceRepository.save(experience));
+        employeeEventService.recordProfileUpdated(employeeId);
+        return saved;
     }
 
     @Override
@@ -68,7 +73,7 @@ public class ExperienceServiceImpl implements ExperienceService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
+    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
     public ExperienceResponseDto update(UUID employeeId, UUID experienceId, ExperienceUpdateRequestDto request) {
         Experience experience = findOwnedExperience(employeeId, experienceId);
 
@@ -78,16 +83,19 @@ public class ExperienceServiceImpl implements ExperienceService {
 
         experienceMapper.updateEntity(request, experience);
 
-        return experienceMapper.toResponseDto(experienceRepository.save(experience));
+        ExperienceResponseDto saved = experienceMapper.toResponseDto(experienceRepository.save(experience));
+        employeeEventService.recordProfileUpdated(employeeId);
+        return saved;
     }
 
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
+    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
     public void delete(UUID employeeId, UUID experienceId) {
         Experience experience = findOwnedExperience(employeeId, experienceId);
         experienceRepository.delete(experience);
+        employeeEventService.recordProfileUpdated(employeeId);
     }
 
     private Experience findOwnedExperience(UUID employeeId, UUID experienceId) {

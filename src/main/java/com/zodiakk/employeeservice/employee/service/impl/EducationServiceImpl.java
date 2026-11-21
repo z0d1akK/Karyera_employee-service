@@ -13,6 +13,7 @@ import com.zodiakk.employeeservice.employee.mapper.EducationMapper;
 import com.zodiakk.employeeservice.employee.repository.EducationRepository;
 import com.zodiakk.employeeservice.employee.repository.EmployeeRepository;
 import com.zodiakk.employeeservice.employee.service.EducationService;
+import com.zodiakk.employeeservice.integration.employee.service.EmployeeEventService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -36,10 +37,12 @@ public class EducationServiceImpl implements EducationService {
 
     private final EducationMapper educationMapper;
 
+    private final EmployeeEventService employeeEventService;
+
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
+    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
     public EducationResponseDto add(UUID employeeId, EducationCreateRequestDto request) {
         Employee employee = findEmployee(employeeId);
         validateDateRange(request.getStartDate(), request.getEndDate());
@@ -47,7 +50,9 @@ public class EducationServiceImpl implements EducationService {
         Education education = educationMapper.toEntity(request);
         education.setEmployee(employee);
 
-        return educationMapper.toResponseDto(educationRepository.save(education));
+        EducationResponseDto saved = educationMapper.toResponseDto(educationRepository.save(education));
+        employeeEventService.recordProfileUpdated(employeeId);
+        return saved;
     }
 
     @Override
@@ -68,7 +73,7 @@ public class EducationServiceImpl implements EducationService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
+    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
     public EducationResponseDto update(UUID employeeId, UUID educationId, EducationUpdateRequestDto request) {
         Education education = findOwnedEducation(employeeId, educationId);
 
@@ -78,16 +83,19 @@ public class EducationServiceImpl implements EducationService {
 
         educationMapper.updateEntity(request, education);
 
-        return educationMapper.toResponseDto(educationRepository.save(education));
+        EducationResponseDto saved = educationMapper.toResponseDto(educationRepository.save(education));
+        employeeEventService.recordProfileUpdated(employeeId);
+        return saved;
     }
 
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
+    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
     public void delete(UUID employeeId, UUID educationId) {
         Education education = findOwnedEducation(employeeId, educationId);
         educationRepository.delete(education);
+        employeeEventService.recordProfileUpdated(employeeId);
     }
 
     private Education findOwnedEducation(UUID employeeId, UUID educationId) {

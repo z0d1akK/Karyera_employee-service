@@ -20,6 +20,8 @@ public final class KafkaEventConstants {
 
     public static final String EMPLOYEE_POSITION_CHANGED = "EmployeePositionChanged";
 
+    public static final String EMPLOYEE_PROFILE_UPDATED = "EmployeeProfileUpdated";
+
     public static final int EVENT_VERSION_V1 = 1;
 
     public static final String DLT_SUFFIX = ".DLT";

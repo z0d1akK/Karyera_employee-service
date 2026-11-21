@@ -72,9 +72,9 @@ public class DepartmentServiceImpl implements DepartmentService {
     }
 
     @Override
-    @PreAuthorize("@employeeAccess.canManageCatalogs()")
+    @PreAuthorize("@employeeAccess.canUpdateDepartment(#id)")
     @Transactional
-    @CacheEvict(cacheNames = DEPARTMENTS, allEntries = true)
+    @CacheEvict(cacheNames = DEPARTMENTS, key = "#id")
     public DepartmentResponseDto update(UUID id, DepartmentUpdateRequestDto request) {
         Department department = findById(id);
 

@@ -72,7 +72,24 @@ public class EmployeeAccessService {
     }
 
     public boolean canEditEmployee(UUID employeeId) {
+        return isPrivileged() || isSelf(employeeId) || isManagerOf(employeeId);
+    }
+
+    public boolean canEditMilitary(UUID employeeId) {
         return isPrivileged() || isSelf(employeeId);
+    }
+
+    public boolean canUpdateDepartment(UUID departmentId) {
+        if (canManageCatalogs()) {
+            return true;
+        }
+        if (!SecurityUtils.hasRole(SecurityConstants.MANAGER_AUTHORITY) || departmentId == null) {
+            return false;
+        }
+        return employeeRepository.findByUserId(SecurityUtils.getCurrentUserId())
+                .map(Employee::getDepartment)
+                .map(department -> departmentId.equals(department.getId()))
+                .orElse(false);
     }
 
     public boolean canManageEmployeeProfiles() {
