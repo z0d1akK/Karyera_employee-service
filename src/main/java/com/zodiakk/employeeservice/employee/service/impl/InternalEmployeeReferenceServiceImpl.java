@@ -100,7 +100,7 @@ public class InternalEmployeeReferenceServiceImpl implements InternalEmployeeRef
         boolean managerOfEmployee = actorEmployeeId != null
                 && !self
                 && employeeResponsibilityRepository
-                .existsByEmployeeIdAndResponsibleEmployeeIdAndEndDateIsNull(employeeId, actorEmployeeId);
+                .existsOpenOfType(employeeId, actorEmployeeId, "LINE_MANAGER");
 
         return new EmployeeAccessScopeResponseDto(
                 employeeId,

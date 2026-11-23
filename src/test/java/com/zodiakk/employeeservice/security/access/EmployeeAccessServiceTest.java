@@ -162,9 +162,10 @@ class EmployeeAccessServiceTest {
             when(employeeRepository.findByUserId(CURRENT_USER_ID))
                     .thenReturn(Optional.of(employee(MANAGER_EMPLOYEE_ID, CURRENT_USER_ID)));
             when(employeeResponsibilityRepository
-                    .existsByEmployeeIdAndResponsibleEmployeeIdAndEndDateIsNull(
+                    .existsOpenOfType(
                             EMPLOYEE_ID,
-                            MANAGER_EMPLOYEE_ID
+                            MANAGER_EMPLOYEE_ID,
+                            "LINE_MANAGER"
                     ))
                     .thenReturn(true);
 
@@ -178,9 +179,10 @@ class EmployeeAccessServiceTest {
             when(employeeRepository.findByUserId(CURRENT_USER_ID))
                     .thenReturn(Optional.of(employee(MANAGER_EMPLOYEE_ID, CURRENT_USER_ID)));
             when(employeeResponsibilityRepository
-                    .existsByEmployeeIdAndResponsibleEmployeeIdAndEndDateIsNull(
+                    .existsOpenOfType(
                             EMPLOYEE_ID,
-                            MANAGER_EMPLOYEE_ID
+                            MANAGER_EMPLOYEE_ID,
+                            "LINE_MANAGER"
                     ))
                     .thenReturn(false);
 
@@ -287,9 +289,10 @@ class EmployeeAccessServiceTest {
             when(employeeRepository.findByUserId(CURRENT_USER_ID))
                     .thenReturn(Optional.of(employee(MANAGER_EMPLOYEE_ID, CURRENT_USER_ID)));
             when(employeeResponsibilityRepository
-                    .existsByEmployeeIdAndResponsibleEmployeeIdAndEndDateIsNull(
+                    .existsOpenOfType(
                             EMPLOYEE_ID,
-                            MANAGER_EMPLOYEE_ID
+                            MANAGER_EMPLOYEE_ID,
+                            "LINE_MANAGER"
                     ))
                     .thenReturn(true);
 
@@ -314,9 +317,10 @@ class EmployeeAccessServiceTest {
             when(employeeRepository.findByUserId(CURRENT_USER_ID))
                     .thenReturn(Optional.of(employee(MANAGER_EMPLOYEE_ID, CURRENT_USER_ID)));
             when(employeeResponsibilityRepository
-                    .existsByEmployeeIdAndResponsibleEmployeeIdAndEndDateIsNull(
+                    .existsOpenOfType(
                             EMPLOYEE_ID,
-                            MANAGER_EMPLOYEE_ID
+                            MANAGER_EMPLOYEE_ID,
+                            "LINE_MANAGER"
                     ))
                     .thenReturn(false);
 
@@ -575,9 +579,10 @@ class EmployeeAccessServiceTest {
         when(employeeRepository.findByUserId(CURRENT_USER_ID))
                 .thenReturn(Optional.of(employee(MANAGER_EMPLOYEE_ID, CURRENT_USER_ID)));
         when(employeeResponsibilityRepository
-                .existsByEmployeeIdAndResponsibleEmployeeIdAndEndDateIsNull(
+                .existsOpenOfType(
                         EMPLOYEE_ID,
-                        MANAGER_EMPLOYEE_ID
+                        MANAGER_EMPLOYEE_ID,
+                        "LINE_MANAGER"
                 ))
                 .thenReturn(subordinate);
     }

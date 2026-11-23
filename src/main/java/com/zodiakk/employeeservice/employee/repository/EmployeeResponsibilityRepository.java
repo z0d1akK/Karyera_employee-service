@@ -17,9 +17,18 @@ public interface EmployeeResponsibilityRepository extends JpaRepository<Employee
 
     List<EmployeeResponsibility> findAllByResponsibleEmployeeId(UUID responsibleEmployeeId);
 
-    boolean existsByEmployeeIdAndResponsibleEmployeeIdAndEndDateIsNull(
-            UUID employeeId,
-            UUID responsibleEmployeeId
+    @Query("""
+            SELECT COUNT(r) > 0
+            FROM EmployeeResponsibility r
+            WHERE r.employee.id = :employeeId
+              AND r.responsibleEmployee.id = :managerId
+              AND r.endDate IS NULL
+              AND r.responsibilityType.code = :typeCode
+            """)
+    boolean existsOpenOfType(
+            @Param("employeeId") UUID employeeId,
+            @Param("managerId") UUID managerId,
+            @Param("typeCode") String typeCode
     );
 
     @Query("""
@@ -27,6 +36,7 @@ public interface EmployeeResponsibilityRepository extends JpaRepository<Employee
             FROM EmployeeResponsibility r
             WHERE r.responsibleEmployee.id = :managerId
               AND r.endDate IS NULL
+              AND r.responsibilityType.code = 'LINE_MANAGER'
               AND r.employee.id <> :managerId
             """)
     List<UUID> findActiveSubordinateIds(@Param("managerId") UUID managerId);

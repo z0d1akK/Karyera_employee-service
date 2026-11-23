@@ -40,10 +40,7 @@ public class EmployeeAccessService {
         return employeeRepository.findByUserId(SecurityUtils.getCurrentUserId())
                 .map(Employee::getId)
                 .map(managerId -> employeeResponsibilityRepository
-                        .existsByEmployeeIdAndResponsibleEmployeeIdAndEndDateIsNull(
-                                employeeId,
-                                managerId
-                        ))
+                        .existsOpenOfType(employeeId, managerId, "LINE_MANAGER"))
                 .orElse(false);
     }
 
