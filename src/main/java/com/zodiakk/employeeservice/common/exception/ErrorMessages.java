@@ -112,6 +112,7 @@ public class ErrorMessages {
     public static final String DATA_INTEGRITY_VIOLATION = "Нарушение целостности данных";
 
     public static final String INVALID_REQUEST_BODY = "Некорректное тело запроса";
+    public static final String CONCURRENT_MODIFICATION = "Объект был изменён другим пользователем. Обновите данные и повторите попытку";
 
     public static final String RESOURCE_NOT_FOUND = "Запрошенный ресурс не найден";
 

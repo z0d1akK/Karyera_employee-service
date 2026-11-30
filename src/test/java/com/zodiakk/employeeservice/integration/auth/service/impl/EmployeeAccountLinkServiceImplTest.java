@@ -199,15 +199,18 @@ class EmployeeAccountLinkServiceImplTest {
         }
 
         @Test
-        @DisplayName("throws when the employee does not exist")
-        void shouldRejectUnknownEmployee() {
+        @DisplayName("completes unlink when the employee row is already absent")
+        void shouldCompleteUnlinkWhenEmployeeIsAbsent() {
             when(employeeRepository.findByIdForUpdate(EMPLOYEE_ID)).thenReturn(Optional.empty());
+            when(processedEventRepository.registerIfAbsent(EVENT_ID)).thenReturn(1);
+            when(unlinkRepository.existsById(USER_ID)).thenReturn(false);
 
-            assertThatThrownBy(() -> service.unlinkAccount(EVENT_ID, EMPLOYEE_ID, USER_ID))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage(ErrorMessages.EMPLOYEE_NOT_FOUND.formatted(EMPLOYEE_ID));
+            assertThatCode(() -> service.unlinkAccount(EVENT_ID, EMPLOYEE_ID, USER_ID))
+                    .doesNotThrowAnyException();
 
-            verifyNoInteractions(processedEventRepository, unlinkRepository, eventService);
+            verify(unlinkRepository).save(any(EmployeeAccountUnlink.class));
+            verify(eventService).recordAccountUnlinked(USER_ID, EMPLOYEE_ID);
+            verify(employeeRepository, never()).saveAndFlush(any(Employee.class));
         }
 
         @Test

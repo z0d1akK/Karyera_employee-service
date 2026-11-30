@@ -1,8 +1,14 @@
 package com.zodiakk.employeeservice.config;
 
+import java.util.Collection;
+
 import com.zodiakk.employeeservice.config.minio.MinioProperties;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
@@ -18,9 +24,10 @@ import java.util.Map;
 
 import static com.zodiakk.employeeservice.common.cache.CacheNames.*;
 
+@Slf4j
 @Configuration
 @EnableCaching
-public class RedisConfig {
+public class RedisConfig implements CachingConfigurer {
 
     private static final String CACHE_PREFIX = "employee-service:";
 
@@ -35,7 +42,10 @@ public class RedisConfig {
 
         PolymorphicTypeValidator typeValidator =
                 BasicPolymorphicTypeValidator.builder()
-                        .allowIfBaseType(Object.class)
+                        .allowIfSubType("com.zodiakk.employeeservice.employee.dto.")
+                        .allowIfSubType("com.zodiakk.employeeservice.employee.entity.enums.")
+                        .allowIfSubType(Collection.class)
+                        .allowIfSubType(Map.class)
                         .build();
 
         GenericJacksonJsonRedisSerializer serializer =
@@ -68,6 +78,31 @@ public class RedisConfig {
                 .cacheDefaults(defaultConfiguration)
                 .withInitialCacheConfigurations(cacheConfigurations)
                 .build();
+    }
+
+    @Override
+    public CacheErrorHandler errorHandler() {
+        return new CacheErrorHandler() {
+            @Override
+            public void handleCacheGetError(RuntimeException ex, Cache cache, Object key) {
+                log.warn("Cache read failed for {}:{}", cache.getName(), key, ex);
+            }
+
+            @Override
+            public void handleCachePutError(RuntimeException ex, Cache cache, Object key, Object value) {
+                log.warn("Cache write failed for {}:{}", cache.getName(), key, ex);
+            }
+
+            @Override
+            public void handleCacheEvictError(RuntimeException ex, Cache cache, Object key) {
+                log.warn("Cache evict failed for {}:{}", cache.getName(), key, ex);
+            }
+
+            @Override
+            public void handleCacheClearError(RuntimeException ex, Cache cache) {
+                log.warn("Cache clear failed for {}", cache.getName(), ex);
+            }
+        };
     }
 
     private RedisCacheConfiguration createDictionaryConfiguration(RedisSerializationContext.SerializationPair<Object> serializationPair) {

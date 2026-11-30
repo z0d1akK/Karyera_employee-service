@@ -47,9 +47,9 @@ import com.zodiakk.employeeservice.integration.employee.service.EmployeeEventSer
 import com.zodiakk.employeeservice.security.access.EmployeeAccessService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -57,6 +57,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.util.Objects;
@@ -128,19 +130,20 @@ public class EmployeeServiceImpl implements EmployeeService {
         employee.setSpecialization(resolveActiveSpecialization(request.getSpecializationId()));
 
         Employee saved = employeeRepository.save(employee);
+        employeeEventService.recordProfileUpdated(saved.getId());
         return toFullResponse(saved);
     }
 
     @Override
     @PreAuthorize("@employeeAccess.canViewEmployee(#id)")
-    @Cacheable(cacheNames = EMPLOYEES, key = "'id:' + #id")
+    @Cacheable(cacheNames = EMPLOYEES, key = "'id:' + #id + ':mil:' + @employeeAccess.canViewMilitary(#id)")
     public EmployeeResponseDto getById(UUID id) {
         return toFullResponse(findById(id));
     }
 
     @Override
     @PreAuthorize("@employeeAccess.canViewUser(#userId)")
-    @Cacheable(cacheNames = EMPLOYEES, key = "'user:' + #userId")
+    @Cacheable(cacheNames = EMPLOYEES, key = "'user:' + #userId + ':mil:' + (@employeeAccess.isPrivileged() || @employeeAccess.isSelfUser(#userId))")
     public EmployeeResponseDto getByUserId(UUID userId) {
         Employee employee = employeeRepository.findByUserId(userId)
                 .orElseThrow(() -> EmployeeNotFoundException.byUserId(userId));
@@ -200,12 +203,15 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#id)")
     @Transactional
-    @Caching(evict = {
-            @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #id"),
-            @CacheEvict(cacheNames = EMPLOYEES, key = "'user:' + #result.userId", condition = "#result != null && #result.userId != null")
-    })
+    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public EmployeeResponseDto update(UUID id, EmployeeUpdateRequestDto request) {
         Employee employee = findById(id);
+        if (request.getExpectedVersion() == null) {
+            throw new IllegalArgumentException("expectedVersion is required");
+        }
+        if (!request.getExpectedVersion().equals(employee.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Employee.class, employee.getId());
+        }
 
         validateSelfUpdateFields(id, request);
 
@@ -270,8 +276,14 @@ public class EmployeeServiceImpl implements EmployeeService {
     @PreAuthorize("@employeeAccess.canManageEmployeeProfiles()")
     @Transactional
     @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
-    public EmployeeResponseDto changeStatus(UUID id, EmploymentStatus status) {
+    public EmployeeResponseDto changeStatus(UUID id, EmploymentStatus status, Long expectedVersion) {
         Employee employee = findById(id);
+        if (expectedVersion == null) {
+            throw new IllegalArgumentException("expectedVersion is required");
+        }
+        if (!expectedVersion.equals(employee.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Employee.class, employee.getId());
+        }
         EmploymentStatus previousStatus = employee.getEmploymentStatus();
 
         employee.setEmploymentStatus(status);
@@ -280,7 +292,9 @@ public class EmployeeServiceImpl implements EmployeeService {
             closeActiveResponsibilities(id);
         }
 
-        return toFullResponse(employeeRepository.save(employee));
+        Employee saved = employeeRepository.save(employee);
+        employeeEventService.recordProfileUpdated(saved.getId());
+        return toFullResponse(saved);
     }
 
     @Override
@@ -295,16 +309,30 @@ public class EmployeeServiceImpl implements EmployeeService {
         }
 
         EmployeeProfilePhoto photo = employee.getProfilePhoto();
-        if (photo != null && photo.getObjectKey() != null) {
-            objectStorageService.delete(photo.getObjectKey());
-        }
+        String objectKey = photo != null ? photo.getObjectKey() : null;
 
         employeeResponsibilityRepository.deleteByEmployeeIdOrResponsibleEmployeeId(id, id);
         employeeRepository.delete(employee);
+
+        if (objectKey != null) {
+            deleteStoredObjectAfterCommit(objectKey);
+        }
+    }
+
+    private void deleteStoredObjectAfterCommit(String objectKey) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                objectStorageService.delete(objectKey);
+            }
+        });
     }
 
     private EmployeeResponseDto toFullResponse(Employee employee) {
         EmployeeResponseDto response = employeeMapper.toResponseDto(employee);
+        if (!employeeAccessService.canViewMilitary(employee.getId())) {
+            response.setMilitaryObligation(null);
+        }
         applyProfilePhotoUrl(response.getProfilePhoto());
         List<EmployeeResponsibility> responsibilities =
                 employeeResponsibilityRepository.findAllByEmployeeId(employee.getId());

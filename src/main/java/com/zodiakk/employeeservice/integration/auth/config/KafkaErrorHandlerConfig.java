@@ -31,6 +31,7 @@ public class KafkaErrorHandlerConfig {
 
         errorHandler.addNotRetryableExceptions(
                 IllegalArgumentException.class,
+                IllegalStateException.class,
                 EmployeeAccountLinkConflictException.class,
                 JacksonException.class
         );

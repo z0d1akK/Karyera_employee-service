@@ -1,5 +1,7 @@
 package com.zodiakk.employeeservice.integration.employee.service;
 
+import java.util.Map;
+
 import com.zodiakk.employeeservice.common.constants.KafkaEventConstants;
 import com.zodiakk.employeeservice.integration.employee.dto.EmployeePositionChangedEvent;
 import com.zodiakk.employeeservice.integration.employee.dto.EmployeeSkillUpdatedEvent;
@@ -53,7 +55,7 @@ public class EmployeeEventService {
                 KafkaEventConstants.AGGREGATE_TYPE_EMPLOYEE,
                 KafkaEventConstants.EMPLOYEE_PROFILE_UPDATED,
                 KafkaEventConstants.EVENT_VERSION_V1,
-                java.util.Map.of("employeeId", employeeId)
+                Map.of("employeeId", employeeId)
         );
     }
 

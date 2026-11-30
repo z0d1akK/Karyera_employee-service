@@ -65,19 +65,19 @@ class CacheIntegrationTest extends AbstractIntegrationTest {
 
         Cache cache = cacheManager.getCache(CacheNames.EMPLOYEES);
         assertThat(cache).isNotNull();
-        assertThat(cache.get("id:" + employee.getId())).isNotNull();
-        assertThat(cache.get("user:" + employee.getUserId())).isNotNull();
+        assertThat(cache.get("id:" + employee.getId() + ":mil:true")).isNotNull();
+        assertThat(cache.get("user:" + employee.getUserId() + ":mil:true")).isNotNull();
 
         mockMvc.perform(asHr(put("/api/v1/employees/" + employee.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(EmployeeUpdateRequestDto.builder()
                                 .firstName("Sergey")
                                 .email(employee.getEmail())
-                                .build())))
+                                .expectedVersion(0L).build())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Sergey"));
 
-        assertThat(cache.get("id:" + employee.getId())).isNull();
-        assertThat(cache.get("user:" + employee.getUserId())).isNull();
+        assertThat(cache.get("id:" + employee.getId() + ":mil:true")).isNull();
+        assertThat(cache.get("user:" + employee.getUserId() + ":mil:true")).isNull();
     }
 }

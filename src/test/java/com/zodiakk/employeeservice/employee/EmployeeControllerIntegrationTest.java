@@ -387,7 +387,7 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
                     .departmentId(department.getId())
                     .maxSubordinates(10)
                     .employmentStatus(EmploymentStatus.ON_LEAVE)
-                    .build();
+                    .expectedVersion(0L).build();
 
             mockMvc.perform(asHr(put(BASE_URL + "/" + employee.getId()))
                             .contentType(MediaType.APPLICATION_JSON)
@@ -410,7 +410,7 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
                     .firstName("Ivan")
                     .lastName("Novikov")
                     .email(employee.getEmail())
-                    .build();
+                    .expectedVersion(0L).build();
 
             mockMvc.perform(asEmployee(put(BASE_URL + "/" + employee.getId()), employee.getUserId())
                             .contentType(MediaType.APPLICATION_JSON)
@@ -428,7 +428,7 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
             EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder()
                     .email(employee.getEmail())
                     .positionId(newPosition.getId())
-                    .build();
+                    .expectedVersion(0L).build();
 
             mockMvc.perform(asEmployee(put(BASE_URL + "/" + employee.getId()), employee.getUserId())
                             .contentType(MediaType.APPLICATION_JSON)
@@ -446,7 +446,7 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
                             .content(toJson(EmployeeUpdateRequestDto.builder()
                                     .email(employee.getEmail())
                                     .firstName("Hacker")
-                                    .build())))
+                                    .expectedVersion(0L).build())))
                     .andExpect(status().isForbidden());
         }
 
@@ -457,7 +457,7 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(EmployeeUpdateRequestDto.builder()
                                     .email("someone@company.com")
-                                    .build())))
+                                    .expectedVersion(0L).build())))
                     .andExpect(status().isNotFound());
         }
 
@@ -473,7 +473,7 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(EmployeeUpdateRequestDto.builder()
                                     .email(first.getEmail())
-                                    .build())))
+                                    .expectedVersion(0L).build())))
                     .andExpect(status().isConflict());
         }
 
@@ -488,7 +488,7 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
                                     .email(employee.getEmail())
                                     .birthDate(LocalDate.now().minusDays(1))
                                     .hireDate(LocalDate.now().minusYears(1))
-                                    .build())))
+                                    .expectedVersion(0L).build())))
                     .andExpect(status().isBadRequest());
         }
     }
@@ -503,7 +503,8 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
             Employee employee = persistEmployee(persistPosition("Developer"), persistGrade("Lead", 4));
 
             mockMvc.perform(asHr(patch(BASE_URL + "/" + employee.getId() + "/status")
-                            .param("status", "ON_LEAVE")))
+                            .param("status", "ON_LEAVE")
+                            .param("expectedVersion", "0")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.employmentStatus").value("ON_LEAVE"));
         }
@@ -527,7 +528,8 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
             );
 
             mockMvc.perform(asHr(patch(BASE_URL + "/" + employee.getId() + "/status")
-                            .param("status", "TERMINATED")))
+                            .param("status", "TERMINATED")
+                            .param("expectedVersion", "0")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.employmentStatus").value("TERMINATED"));
 
@@ -543,7 +545,8 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
             Employee employee = persistEmployee(persistPosition("Developer"), persistGrade("Lead", 4));
 
             mockMvc.perform(asHr(patch(BASE_URL + "/" + employee.getId() + "/status")
-                            .param("status", "UNKNOWN")))
+                            .param("status", "UNKNOWN")
+                            .param("expectedVersion", "0")))
                     .andExpect(status().isBadRequest());
         }
 
@@ -551,7 +554,8 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
         @DisplayName("returns 404 for an unknown employee")
         void shouldReturnNotFoundOnStatusChange() throws Exception {
             mockMvc.perform(asHr(patch(BASE_URL + "/" + UUID.randomUUID() + "/status")
-                            .param("status", "ACTIVE")))
+                            .param("status", "ACTIVE")
+                            .param("expectedVersion", "0")))
                     .andExpect(status().isNotFound());
         }
 
@@ -561,7 +565,8 @@ class EmployeeControllerIntegrationTest extends AbstractIntegrationTest {
             Employee employee = persistEmployee(persistPosition("Developer"), persistGrade("Lead", 4));
 
             mockMvc.perform(asManager(patch(BASE_URL + "/" + employee.getId() + "/status")
-                            .param("status", "ACTIVE"), UUID.randomUUID()))
+                            .param("status", "ACTIVE")
+                            .param("expectedVersion", "0"), UUID.randomUUID()))
                     .andExpect(status().isForbidden());
         }
     }

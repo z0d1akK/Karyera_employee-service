@@ -42,7 +42,7 @@ public class EducationServiceImpl implements EducationService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
+    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public EducationResponseDto add(UUID employeeId, EducationCreateRequestDto request) {
         Employee employee = findEmployee(employeeId);
         validateDateRange(request.getStartDate(), request.getEndDate());
@@ -73,7 +73,7 @@ public class EducationServiceImpl implements EducationService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
+    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public EducationResponseDto update(UUID employeeId, UUID educationId, EducationUpdateRequestDto request) {
         Education education = findOwnedEducation(employeeId, educationId);
 
@@ -91,7 +91,7 @@ public class EducationServiceImpl implements EducationService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
+    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public void delete(UUID employeeId, UUID educationId) {
         Education education = findOwnedEducation(employeeId, educationId);
         educationRepository.delete(education);

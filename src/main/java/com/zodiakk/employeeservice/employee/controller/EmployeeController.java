@@ -97,8 +97,9 @@ public class EmployeeController {
             content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
     public ResponseEntity<EmployeeResponseDto> changeStatus(
             @Parameter(description = "Employee identifier", required = true) @PathVariable UUID id,
-            @Parameter(description = "New employment status", required = true) @RequestParam EmploymentStatus status) {
-        return ResponseEntity.ok(employeeService.changeStatus(id, status));
+            @Parameter(description = "New employment status", required = true) @RequestParam EmploymentStatus status,
+            @Parameter(description = "Row version from the last read", required = true) @RequestParam Long expectedVersion) {
+        return ResponseEntity.ok(employeeService.changeStatus(id, status, expectedVersion));
     }
 
     @DeleteMapping("/{id}")

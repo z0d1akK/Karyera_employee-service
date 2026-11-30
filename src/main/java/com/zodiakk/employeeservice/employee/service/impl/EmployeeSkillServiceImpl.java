@@ -51,7 +51,7 @@ public class EmployeeSkillServiceImpl implements EmployeeSkillService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
+    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public EmployeeSkillResponseDto add(UUID employeeId, EmployeeSkillCreateRequestDto request) {
         Employee employee = findEmployee(employeeId);
         Skill skill = resolveActiveSkill(request.getSkillId());
@@ -98,7 +98,7 @@ public class EmployeeSkillServiceImpl implements EmployeeSkillService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
+    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public EmployeeSkillResponseDto update(UUID employeeId, UUID employeeSkillId, EmployeeSkillUpdateRequestDto request) {
         EmployeeSkill employeeSkill = findOwnedEmployeeSkill(employeeId, employeeSkillId);
 
@@ -130,7 +130,7 @@ public class EmployeeSkillServiceImpl implements EmployeeSkillService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
+    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public void remove(UUID employeeId, UUID employeeSkillId) {
         EmployeeSkill employeeSkill = findOwnedEmployeeSkill(employeeId, employeeSkillId);
 

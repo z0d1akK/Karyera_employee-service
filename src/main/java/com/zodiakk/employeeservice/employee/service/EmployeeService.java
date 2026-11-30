@@ -33,7 +33,7 @@ public interface EmployeeService {
 
     EmployeeResponseDto update(UUID id, EmployeeUpdateRequestDto request);
 
-    EmployeeResponseDto changeStatus(UUID id, EmploymentStatus status);
+    EmployeeResponseDto changeStatus(UUID id, EmploymentStatus status, Long expectedVersion);
 
     void delete(UUID id);
 }

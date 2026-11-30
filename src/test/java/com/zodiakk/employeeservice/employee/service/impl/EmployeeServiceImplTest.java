@@ -7,6 +7,7 @@ import com.zodiakk.employeeservice.employee.dto.request.filter.EmployeeFilterDto
 import com.zodiakk.employeeservice.employee.dto.request.update.EmployeeUpdateRequestDto;
 import com.zodiakk.employeeservice.employee.dto.response.EmployeeRegistrationInfoDto;
 import com.zodiakk.employeeservice.employee.dto.response.EmployeeResponseDto;
+import com.zodiakk.employeeservice.employee.dto.response.MilitaryObligationResponseDto;
 import com.zodiakk.employeeservice.employee.dto.response.EmployeeResponsibilityResponseDto;
 import com.zodiakk.employeeservice.employee.dto.response.EmployeeSummaryResponseDto;
 import com.zodiakk.employeeservice.employee.entity.Department;
@@ -55,9 +56,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -450,6 +454,43 @@ class EmployeeServiceImplTest {
 
             assertThat(actual.getResponsibilities()).containsExactly(responsibilityDto);
         }
+
+        @Test
+        @DisplayName("hides military obligation when the viewer cannot see it")
+        void shouldHideMilitaryWhenUnauthorized() {
+            Employee employee = employee(EmploymentStatus.ACTIVE);
+            EmployeeResponseDto response = EmployeeResponseDto.builder()
+                    .id(EMPLOYEE_ID)
+                    .militaryObligation(MilitaryObligationResponseDto.builder().id(OTHER_ID).build())
+                    .build();
+            when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(employee));
+            when(employeeMapper.toResponseDto(employee)).thenReturn(response);
+            when(employeeResponsibilityRepository.findAllByEmployeeId(EMPLOYEE_ID)).thenReturn(List.of());
+            when(employeeAccessService.canViewMilitary(EMPLOYEE_ID)).thenReturn(false);
+
+            EmployeeResponseDto actual = employeeService.getById(EMPLOYEE_ID);
+
+            assertThat(actual.getMilitaryObligation()).isNull();
+        }
+
+        @Test
+        @DisplayName("keeps military obligation for self, HR or ADMIN")
+        void shouldKeepMilitaryWhenAuthorized() {
+            Employee employee = employee(EmploymentStatus.ACTIVE);
+            MilitaryObligationResponseDto military = MilitaryObligationResponseDto.builder().id(OTHER_ID).build();
+            EmployeeResponseDto response = EmployeeResponseDto.builder()
+                    .id(EMPLOYEE_ID)
+                    .militaryObligation(military)
+                    .build();
+            when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(employee));
+            when(employeeMapper.toResponseDto(employee)).thenReturn(response);
+            when(employeeResponsibilityRepository.findAllByEmployeeId(EMPLOYEE_ID)).thenReturn(List.of());
+            when(employeeAccessService.canViewMilitary(EMPLOYEE_ID)).thenReturn(true);
+
+            EmployeeResponseDto actual = employeeService.getById(EMPLOYEE_ID);
+
+            assertThat(actual.getMilitaryObligation()).isEqualTo(military);
+        }
     }
 
     @Nested
@@ -604,7 +645,7 @@ class EmployeeServiceImplTest {
         @DisplayName("allows a manager to change a subordinate department")
         void shouldAllowManagerToChangeSubordinateDepartment() {
             Employee employee = employee(EmploymentStatus.ACTIVE);
-            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().departmentId(OTHER_ID).build();
+            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().departmentId(OTHER_ID).expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(employee));
             when(employeeAccessService.isPrivileged()).thenReturn(false);
@@ -624,7 +665,7 @@ class EmployeeServiceImplTest {
         @Test
         @DisplayName("rejects a manager moving a subordinate into another department")
         void shouldRejectManagerDepartmentOutsideOwn() {
-            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().departmentId(OTHER_ID).build();
+            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().departmentId(OTHER_ID).expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID))
                     .thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
@@ -664,6 +705,27 @@ class EmployeeServiceImplTest {
         }
 
         @Test
+        @DisplayName("rejects an update without expectedVersion")
+        void shouldRejectUpdateWithoutVersion() {
+            when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
+
+            assertThatThrownBy(() -> employeeService.update(EMPLOYEE_ID, EmployeeUpdateRequestDto.builder().firstName("Petr").build()))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("rejects an update with a stale expectedVersion")
+        void shouldRejectStaleVersion() {
+            when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
+
+            assertThatThrownBy(() -> employeeService.update(EMPLOYEE_ID, EmployeeUpdateRequestDto.builder()
+                    .firstName("Petr")
+                    .expectedVersion(4L)
+                    .build()))
+                    .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+        }
+
+        @Test
         @DisplayName("resolves all catalogs for a privileged update")
         void shouldResolveCatalogsForPrivilegedUpdate() {
             Employee employee = employee(EmploymentStatus.ACTIVE);
@@ -673,7 +735,7 @@ class EmployeeServiceImplTest {
                     .departmentId(OTHER_ID)
                     .specializationId(OTHER_ID)
                     .hireDate(LocalDate.of(2023, 1, 10))
-                    .build();
+                    .expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(employee));
             when(employeeAccessService.isPrivileged()).thenReturn(true);
@@ -711,7 +773,7 @@ class EmployeeServiceImplTest {
         @Test
         @DisplayName("rejects an unknown position while updating")
         void shouldRejectUnknownPosition() {
-            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().positionId(OTHER_ID).build();
+            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().positionId(OTHER_ID).expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID))
                     .thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
@@ -725,7 +787,7 @@ class EmployeeServiceImplTest {
         @Test
         @DisplayName("rejects an inactive grade while updating")
         void shouldRejectInactiveGrade() {
-            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().gradeId(OTHER_ID).build();
+            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().gradeId(OTHER_ID).expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID))
                     .thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
@@ -739,7 +801,7 @@ class EmployeeServiceImplTest {
         @Test
         @DisplayName("rejects an unknown department while updating")
         void shouldRejectUnknownDepartment() {
-            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().departmentId(OTHER_ID).build();
+            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().departmentId(OTHER_ID).expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID))
                     .thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
@@ -753,7 +815,7 @@ class EmployeeServiceImplTest {
         @Test
         @DisplayName("rejects an inactive specialization while updating")
         void shouldRejectInactiveSpecialization() {
-            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().specializationId(OTHER_ID).build();
+            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().specializationId(OTHER_ID).expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID))
                     .thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
@@ -780,7 +842,7 @@ class EmployeeServiceImplTest {
                     .build();
             EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder()
                     .employmentStatus(EmploymentStatus.TERMINATED)
-                    .build();
+                    .expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(employee));
             when(employeeAccessService.isPrivileged()).thenReturn(true);
@@ -805,7 +867,7 @@ class EmployeeServiceImplTest {
         void shouldNotCloseResponsibilitiesWhenAlreadyTerminated() {
             EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder()
                     .employmentStatus(EmploymentStatus.TERMINATED)
-                    .build();
+                    .expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID))
                     .thenReturn(Optional.of(employee(EmploymentStatus.TERMINATED)));
@@ -822,7 +884,7 @@ class EmployeeServiceImplTest {
         @Test
         @DisplayName("rejects an email already used by another employee")
         void shouldRejectDuplicateEmail() {
-            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().email("other@company.com").build();
+            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().email("other@company.com").expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID))
                     .thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
@@ -840,7 +902,7 @@ class EmployeeServiceImplTest {
         @DisplayName("normalizes the updated email")
         void shouldNormalizeUpdatedEmail() {
             Employee employee = employee(EmploymentStatus.ACTIVE);
-            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().email(RAW_EMAIL).build();
+            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().email(RAW_EMAIL).expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(employee));
             when(employeeAccessService.isPrivileged()).thenReturn(true);
@@ -856,7 +918,7 @@ class EmployeeServiceImplTest {
         @Test
         @DisplayName("rejects invalid dates while updating")
         void shouldRejectInvalidDates() {
-            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().birthDate(HIRE_DATE).build();
+            EmployeeUpdateRequestDto request = EmployeeUpdateRequestDto.builder().birthDate(HIRE_DATE).expectedVersion(0L).build();
 
             when(employeeRepository.findById(EMPLOYEE_ID))
                     .thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
@@ -878,7 +940,7 @@ class EmployeeServiceImplTest {
         void shouldThrowWhenMissing() {
             when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> employeeService.changeStatus(EMPLOYEE_ID, EmploymentStatus.ACTIVE))
+            assertThatThrownBy(() -> employeeService.changeStatus(EMPLOYEE_ID, EmploymentStatus.ACTIVE, 0L))
                     .isInstanceOf(EmployeeNotFoundException.class);
         }
 
@@ -894,7 +956,7 @@ class EmployeeServiceImplTest {
             when(employeeRepository.save(any(Employee.class))).thenAnswer(i -> i.getArgument(0));
             stubFullResponse();
 
-            employeeService.changeStatus(EMPLOYEE_ID, EmploymentStatus.TERMINATED);
+            employeeService.changeStatus(EMPLOYEE_ID, EmploymentStatus.TERMINATED, 0L);
 
             assertThat(employee.getEmploymentStatus()).isEqualTo(EmploymentStatus.TERMINATED);
             assertThat(open.getEndDate()).isEqualTo(LocalDate.now());
@@ -910,7 +972,7 @@ class EmployeeServiceImplTest {
             when(employeeRepository.save(any(Employee.class))).thenAnswer(i -> i.getArgument(0));
             stubFullResponse();
 
-            employeeService.changeStatus(EMPLOYEE_ID, EmploymentStatus.TERMINATED);
+            employeeService.changeStatus(EMPLOYEE_ID, EmploymentStatus.TERMINATED, 0L);
 
             verify(employeeResponsibilityRepository, never()).findActiveInvolvingEmployee(any());
         }
@@ -924,10 +986,24 @@ class EmployeeServiceImplTest {
             when(employeeRepository.save(any(Employee.class))).thenAnswer(i -> i.getArgument(0));
             stubFullResponse();
 
-            employeeService.changeStatus(EMPLOYEE_ID, EmploymentStatus.ON_LEAVE);
+            employeeService.changeStatus(EMPLOYEE_ID, EmploymentStatus.ON_LEAVE, 0L);
 
             assertThat(employee.getEmploymentStatus()).isEqualTo(EmploymentStatus.ON_LEAVE);
             verify(employeeResponsibilityRepository, never()).findActiveInvolvingEmployee(any());
+            verify(employeeEventService).recordProfileUpdated(EMPLOYEE_ID);
+        }
+
+        @Test
+        @DisplayName("rejects a missing expected version")
+        void shouldRejectMissingVersion() {
+            when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(employee(EmploymentStatus.ACTIVE)));
+
+            assertThatThrownBy(() -> employeeService.changeStatus(EMPLOYEE_ID, EmploymentStatus.ON_LEAVE, null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("expectedVersion is required");
+
+            verify(employeeRepository, never()).save(any());
+            verify(employeeEventService, never()).recordProfileUpdated(any());
         }
     }
 
@@ -965,12 +1041,22 @@ class EmployeeServiceImplTest {
 
             when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(employee));
 
-            assertThatCode(() -> employeeService.delete(EMPLOYEE_ID)).doesNotThrowAnyException();
+            TransactionSynchronizationManager.initSynchronization();
+            try {
+                assertThatCode(() -> employeeService.delete(EMPLOYEE_ID)).doesNotThrowAnyException();
 
-            verify(objectStorageService).delete(PHOTO_OBJECT_KEY);
-            verify(employeeResponsibilityRepository)
-                    .deleteByEmployeeIdOrResponsibleEmployeeId(EMPLOYEE_ID, EMPLOYEE_ID);
-            verify(employeeRepository).delete(employee);
+                verify(objectStorageService, never()).delete(any());
+                verify(employeeResponsibilityRepository)
+                        .deleteByEmployeeIdOrResponsibleEmployeeId(EMPLOYEE_ID, EMPLOYEE_ID);
+                verify(employeeRepository).delete(employee);
+
+                TransactionSynchronizationManager.getSynchronizations()
+                        .forEach(TransactionSynchronization::afterCommit);
+
+                verify(objectStorageService).delete(PHOTO_OBJECT_KEY);
+            } finally {
+                TransactionSynchronizationManager.clearSynchronization();
+            }
         }
 
         @Test
@@ -1004,19 +1090,19 @@ class EmployeeServiceImplTest {
     static Stream<Arguments> forbiddenSelfUpdates() {
         return Stream.of(
                 Arguments.of("hire date", EmployeeUpdateRequestDto.builder()
-                        .hireDate(LocalDate.of(2023, 2, 1)).build()),
+                        .hireDate(LocalDate.of(2023, 2, 1)).expectedVersion(0L).build()),
                 Arguments.of("position", EmployeeUpdateRequestDto.builder()
-                        .positionId(OTHER_ID).build()),
+                        .positionId(OTHER_ID).expectedVersion(0L).build()),
                 Arguments.of("specialization", EmployeeUpdateRequestDto.builder()
-                        .specializationId(OTHER_ID).build()),
+                        .specializationId(OTHER_ID).expectedVersion(0L).build()),
                 Arguments.of("grade", EmployeeUpdateRequestDto.builder()
-                        .gradeId(OTHER_ID).build()),
+                        .gradeId(OTHER_ID).expectedVersion(0L).build()),
                 Arguments.of("department", EmployeeUpdateRequestDto.builder()
-                        .departmentId(OTHER_ID).build()),
+                        .departmentId(OTHER_ID).expectedVersion(0L).build()),
                 Arguments.of("max subordinates", EmployeeUpdateRequestDto.builder()
-                        .maxSubordinates(3).build()),
+                        .maxSubordinates(3).expectedVersion(0L).build()),
                 Arguments.of("employment status", EmployeeUpdateRequestDto.builder()
-                        .employmentStatus(EmploymentStatus.ON_LEAVE).build())
+                        .employmentStatus(EmploymentStatus.ON_LEAVE).expectedVersion(0L).build())
         );
     }
 
@@ -1038,7 +1124,7 @@ class EmployeeServiceImplTest {
     }
 
     private static EmployeeUpdateRequestDto updateRequest() {
-        return EmployeeUpdateRequestDto.builder().firstName("Petr").build();
+        return EmployeeUpdateRequestDto.builder().firstName("Petr").expectedVersion(0L).build();
     }
 
     private static Employee employee(EmploymentStatus status) {
@@ -1056,6 +1142,7 @@ class EmployeeServiceImplTest {
                 .department(department(DEPARTMENT_ID, true))
                 .specialization(specialization(SPECIALIZATION_ID, true))
                 .employmentStatus(status)
+                .version(0L)
                 .build();
     }
 

@@ -75,10 +75,12 @@ public class EmployeeAccountLinkServiceImpl implements EmployeeAccountLinkServic
     @Override
     @Transactional
     public void unlinkAccount(UUID eventId, UUID employeeId, UUID userId) {
-        Employee employee = employeeRepository.findByIdForUpdate(employeeId)
-                .orElseThrow(() -> new IllegalStateException(
-                        ErrorMessages.EMPLOYEE_NOT_FOUND.formatted(employeeId)
-                ));
+        Employee employee = employeeRepository.findByIdForUpdate(employeeId).orElse(null);
+
+        if (employee == null) {
+            completeUnlinkWithoutEmployee(eventId, employeeId, userId);
+            return;
+        }
 
         int registered = processedEventRepository.registerIfAbsent(eventId);
 
@@ -102,6 +104,32 @@ public class EmployeeAccountLinkServiceImpl implements EmployeeAccountLinkServic
             employee.setUserId(null);
             employeeRepository.saveAndFlush(employee);
         }
+
+        if (!unlinkRepository.existsById(userId)) {
+            unlinkRepository.save(
+                    EmployeeAccountUnlink.builder()
+                            .userId(userId)
+                            .employeeId(employeeId)
+                            .unlinkedAt(OffsetDateTime.now(ZoneOffset.UTC))
+                            .build()
+            );
+        }
+
+        eventService.recordAccountUnlinked(userId, employeeId);
+    }
+
+    private void completeUnlinkWithoutEmployee(UUID eventId, UUID employeeId, UUID userId) {
+        int registered = processedEventRepository.registerIfAbsent(eventId);
+
+        if (registered == 0) {
+            return;
+        }
+
+        log.info(
+                "Employee {} is already absent, completing unlink for user {}",
+                employeeId,
+                userId
+        );
 
         if (!unlinkRepository.existsById(userId)) {
             unlinkRepository.save(

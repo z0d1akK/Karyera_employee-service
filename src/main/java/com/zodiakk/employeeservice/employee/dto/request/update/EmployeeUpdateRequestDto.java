@@ -64,4 +64,8 @@ public class EmployeeUpdateRequestDto {
 
     @Schema(description = "Employment status", example = "ACTIVE")
     private EmploymentStatus employmentStatus;
+
+    @Schema(description = "Row version from the last GET")
+    @NotNull
+    private Long expectedVersion;
 }

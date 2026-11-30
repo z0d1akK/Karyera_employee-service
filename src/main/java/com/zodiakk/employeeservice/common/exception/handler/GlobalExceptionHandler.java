@@ -28,6 +28,7 @@ import com.zodiakk.employeeservice.employee.exception.skill.SkillAlreadyExistsEx
 import com.zodiakk.employeeservice.employee.exception.skill.SkillInUseException;
 import com.zodiakk.employeeservice.employee.exception.specialization.SpecializationAlreadyExistsException;
 import com.zodiakk.employeeservice.employee.exception.specialization.SpecializationInUseException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -92,6 +93,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidContentTypeException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidContentType(InvalidContentTypeException ex) {
         return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage());
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ApiErrorResponse> handleOptimisticLock(ObjectOptimisticLockingFailureException ex) {
+        return error(HttpStatus.CONFLICT, ErrorMessages.CONCURRENT_MODIFICATION);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiErrorResponse> handleIllegalArgument(IllegalArgumentException ex) {
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(EmptyFileException.class)

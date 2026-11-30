@@ -42,7 +42,7 @@ public class ExperienceServiceImpl implements ExperienceService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
+    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public ExperienceResponseDto add(UUID employeeId, ExperienceCreateRequestDto request) {
         Employee employee = findEmployee(employeeId);
         validateDateRange(request.getStartDate(), request.getEndDate());
@@ -73,7 +73,7 @@ public class ExperienceServiceImpl implements ExperienceService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
+    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public ExperienceResponseDto update(UUID employeeId, UUID experienceId, ExperienceUpdateRequestDto request) {
         Experience experience = findOwnedExperience(employeeId, experienceId);
 
@@ -91,7 +91,7 @@ public class ExperienceServiceImpl implements ExperienceService {
     @Override
     @PreAuthorize("@employeeAccess.canEditEmployee(#employeeId)")
     @Transactional
-    @CacheEvict(cacheNames = EMPLOYEES, key = "'id:' + #employeeId")
+    @CacheEvict(cacheNames = EMPLOYEES, allEntries = true)
     public void delete(UUID employeeId, UUID experienceId) {
         Experience experience = findOwnedExperience(employeeId, experienceId);
         experienceRepository.delete(experience);
